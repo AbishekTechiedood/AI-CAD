@@ -1,8 +1,19 @@
-import pytesseract
-from fastapi import FastAPI
-from app.api.measurements import router as measurement_router
 
-pytesseract.pytesseract.tesseract_cmd = r'C:\Program Files\Tesseract-OCR\tesseract.exe'
+import os
+
+os.environ["TESSDATA_PREFIX"] = r"C:\Program Files\Tesseract-OCR\tessdata"
+
+import pytesseract
+
+pytesseract.pytesseract.tesseract_cmd = (
+    r"C:\Program Files\Tesseract-OCR\tesseract.exe"
+)
+
+from fastapi import FastAPI
+
+from app.api.measurements import router as measurement_router
+from app.api.measurement_upload import router as upload_router
+
 
 app = FastAPI(
     title="AI Apparel CAD",
@@ -27,3 +38,4 @@ def health_check():
 
 
 app.include_router(measurement_router)
+app.include_router(upload_router)

@@ -3,6 +3,7 @@ from openpyxl import load_workbook
 import io
 import re
 
+from app.services.document_classifier import classify_document_text
 from app.services.pdf_extractor import extract_pdf_pages
 from app.services.image_extractor import extract_image_text
 
@@ -58,18 +59,26 @@ def parse_measurements(text: str) -> dict:
 
 
 def extract_excel(contents: bytes) -> str:
+    sheets = extract_excel_sheets(contents)
+    return "\n".join(
+        f"Sheet: {sheet['name']}\n{sheet['text']}" for sheet in sheets
+    )
+
+
+def extract_excel_sheets(contents: bytes) -> list[dict[str, str]]:
     workbook = load_workbook(io.BytesIO(contents), data_only=True, read_only=True)
-    rows = []
-
-    for sheet in workbook.worksheets:
-        rows.append(f"Sheet: {sheet.title}")
-        for row in sheet.iter_rows(values_only=True):
-            values = [str(v).strip() for v in row if v is not None]
-            if values:
-                rows.append(" | ".join(values))
-
-    workbook.close()
-    return "\n".join(rows)
+    sheets = []
+    try:
+        for sheet in workbook.worksheets:
+            rows = []
+            for row in sheet.iter_rows(values_only=True):
+                values = [str(value).strip() for value in row if value is not None]
+                if values:
+                    rows.append(" | ".join(values))
+            sheets.append({"name": sheet.title, "text": "\n".join(rows)})
+    finally:
+        workbook.close()
+    return sheets
 
 
 @router.post("/upload-sheet")
@@ -90,13 +99,21 @@ async def upload_measurement_sheet(file: UploadFile = File(...)):
 
     try:
         if extension in {".xlsx", ".xlsm"}:
-            extracted_text = extract_excel(contents)
+            sheets = extract_excel_sheets(contents)
+            extracted_text = "\n".join(
+                f"Sheet: {sheet['name']}\n{sheet['text']}" for sheet in sheets
+            )
             file_type = "excel"
             unit_type = "sheet"
-            units_processed = sum(
-                line.startswith("Sheet: ")
-                for line in extracted_text.splitlines()
-            )
+            units_processed = len(sheets)
+            classification_units = [
+                {
+                    "unit_type": "worksheet",
+                    "worksheet_name": sheet["name"],
+                    "classifications": classify_document_text(sheet["text"]),
+                }
+                for sheet in sheets
+            ]
 
         elif extension == ".pdf":
             pages = extract_pdf_pages(contents)
@@ -104,12 +121,29 @@ async def upload_measurement_sheet(file: UploadFile = File(...)):
             file_type = "pdf"
             unit_type = "page"
             units_processed = len(pages)
+            classification_units = [
+                {
+                    "unit_type": "page",
+                    "page_number": page_number,
+                    "classifications": classify_document_text(
+                        page.partition("\n")[2]
+                    ),
+                }
+                for page_number, page in enumerate(pages, start=1)
+            ]
 
         else:
             extracted_text = extract_image_text(contents)
             file_type = "image"
             unit_type = "image"
             units_processed = 1
+            classification_units = [
+                {
+                    "unit_type": "image",
+                    "filename": filename,
+                    "classifications": classify_document_text(extracted_text),
+                }
+            ]
 
         parsed = parse_measurements(extracted_text)
 
@@ -121,6 +155,13 @@ async def upload_measurement_sheet(file: UploadFile = File(...)):
             "pack_summary": {
                 "unit_type": unit_type,
                 "units_processed": units_processed,
+            },
+            "document_classification": {
+                "method": "local_keyword_evidence",
+                "confidence_note": (
+                    "Heuristic evidence score, not a calibrated probability"
+                ),
+                "units": classification_units,
             },
             "extracted_text": extracted_text,
             "parsed_measurements": parsed,

@@ -26,9 +26,13 @@ _CATEGORY_PATTERNS = {
     "fabric_specification": (
         r"\bfabric\s+(?:specification|composition|content|details?)\b",
         r"\b(?:fiber|fibre)\s+content\b",
-        r"\bcomposition\b",
         r"\b(?:shell|lining)\s+fabric\b",
+        r"\bmain\s+fabric\b",
         r"\b\d+\s*gsm\b",
+        r"\bcomposition\s*[:=]\s*(?:\d+(?:\.\d+)?\s*%\s*)?"
+        r"(?:cotton|polyester|nylon|linen|wool|elastane|spandex|viscose|"
+        r"rayon|acrylic)\b",
+        r"\bweave\s*[:=]\s*(?:plain|twill|satin|jersey|rib|poplin)\b",
     ),
     "construction": (
         r"\bconstruction\b",
@@ -79,7 +83,7 @@ def classify_document_text(text: str) -> list[dict[str, str | float]]:
     for label, patterns in _COMPILED_PATTERNS.items():
         evidence_count = sum(pattern.search(text) is not None for pattern in patterns)
         if evidence_count:
-            confidence = min(0.55 + 0.1 * (evidence_count - 1), 0.95)
+            confidence = min(0.45 + 0.15 * evidence_count, 0.95)
             classifications.append({
                 "label": label,
                 "confidence": round(confidence, 2),

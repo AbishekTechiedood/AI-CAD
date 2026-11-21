@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, status
+from app.security import AuthenticatedIdentity, require_roles
 
 from app.persistence.pattern_drafts import (
     PatternDraftRepository,
@@ -34,8 +35,11 @@ router = APIRouter(
 def prepare_pattern(
     request: PatternDraftPreparationRequest,
     repository: PatternDraftRepository = Depends(get_pattern_draft_repository),
+    identity: AuthenticatedIdentity = Depends(
+        require_roles("pattern-maker", "admin")
+    ),
 ):
-    return prepare_pattern_draft(repository, request)
+    return prepare_pattern_draft(repository, request, identity.subject)
 
 
 @router.get(
@@ -46,6 +50,9 @@ def prepare_pattern(
 def retrieve_pattern(
     pattern_id: str,
     repository: PatternDraftRepository = Depends(get_pattern_draft_repository),
+    identity: AuthenticatedIdentity = Depends(
+        require_roles("reader", "pattern-maker", "technical-reviewer", "admin")
+    ),
 ):
     return get_pattern_draft(repository, pattern_id)
 
@@ -58,6 +65,9 @@ def retrieve_pattern(
 def retrieve_pattern_measurements(
     pattern_id: str,
     repository: PatternDraftRepository = Depends(get_pattern_draft_repository),
+    identity: AuthenticatedIdentity = Depends(
+        require_roles("reader", "pattern-maker", "technical-reviewer", "admin")
+    ),
 ):
     return get_pattern_draft(repository, pattern_id).measurements
 
@@ -71,8 +81,16 @@ def revise_pattern_measurements(
     pattern_id: str,
     request: PatternMeasurementUpdateRequest,
     repository: PatternDraftRepository = Depends(get_pattern_draft_repository),
+    identity: AuthenticatedIdentity = Depends(
+        require_roles("pattern-maker", "admin")
+    ),
 ):
-    return update_pattern_measurements(repository, pattern_id, request)
+    return update_pattern_measurements(
+        repository,
+        pattern_id,
+        request,
+        identity.subject,
+    )
 
 
 @router.post(
@@ -84,5 +102,13 @@ def approve_pattern(
     pattern_id: str,
     request: PatternDraftApprovalRequest,
     repository: PatternDraftRepository = Depends(get_pattern_draft_repository),
+    identity: AuthenticatedIdentity = Depends(
+        require_roles("pattern-maker", "admin")
+    ),
 ):
-    return approve_pattern_draft(repository, pattern_id, request)
+    return approve_pattern_draft(
+        repository,
+        pattern_id,
+        request,
+        identity.subject,
+    )

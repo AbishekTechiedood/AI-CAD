@@ -81,7 +81,6 @@ def _preparation_request():
         size="M",
         measurement_extraction=extraction,
         measurement_unit_override="cm",
-        created_by="pattern-maker",
     )
 
 
@@ -99,7 +98,11 @@ class PatternWorkflowTests(unittest.TestCase):
                 mode="json"
             )
 
-            prepared = prepare_pattern_draft(repository, request)
+            prepared = prepare_pattern_draft(
+                repository,
+                request,
+                actor_subject="pattern-maker",
+            )
             self.assertEqual(prepared.status, "measurements_incomplete")
             measurements = {
                 measurement.dimension: measurement
@@ -158,12 +161,12 @@ class PatternWorkflowTests(unittest.TestCase):
                             action="enter",
                             value=36.0,
                             unit="cm",
-                            entered_by="pattern-maker",
                             reason="Measured on approved sample",
                             source_note="Physical garment measurement",
                         )
                     ]
                 ),
+                actor_subject="pattern-maker",
             )
             shoulder = next(
                 item for item in revised.measurements
@@ -181,7 +184,6 @@ class PatternWorkflowTests(unittest.TestCase):
                         PatternMeasurementUpdate(
                             dimension=dimension,
                             action="confirm",
-                            entered_by="pattern-maker",
                             reason="Checked against the original tech pack",
                         )
                         for dimension in (
@@ -191,6 +193,7 @@ class PatternWorkflowTests(unittest.TestCase):
                         )
                     ]
                 ),
+                actor_subject="pattern-maker",
             )
             self.assertEqual(revised.status, "ready_for_approval")
             self.assertEqual(
@@ -205,9 +208,9 @@ class PatternWorkflowTests(unittest.TestCase):
                 repository,
                 prepared.pattern_id,
                 PatternDraftApprovalRequest(
-                    approved_by="pattern-maker",
                     construction=_request().construction,
                 ),
+                actor_subject="pattern-maker",
             )
             self.assertEqual(approved.status, "approved")
             self.assertEqual(approved.approved_by, "pattern-maker")
@@ -218,12 +221,14 @@ class PatternWorkflowTests(unittest.TestCase):
             first_version = generate_approved_pattern(
                 repository,
                 prepared.pattern_id,
-                PatternGenerationRequest(generated_by="pattern-maker"),
+                PatternGenerationRequest(),
+                actor_subject="pattern-maker",
             )
             second_version = generate_approved_pattern(
                 repository,
                 prepared.pattern_id,
-                PatternGenerationRequest(generated_by="pattern-maker"),
+                PatternGenerationRequest(),
+                actor_subject="pattern-maker",
             )
             self.assertEqual(first_version.version, 1)
             self.assertEqual(second_version.version, 2)
@@ -244,19 +249,19 @@ class PatternWorkflowTests(unittest.TestCase):
                     prepared.pattern_id,
                     1,
                     PatternTechnicalApprovalRequest(
-                        approved_by="technical-reviewer",
                         reason="Reviewed generated geometry",
                     ),
+                    actor_subject="technical-reviewer",
                 )
             technically_approved = approve_generated_pattern(
                 repository,
                 prepared.pattern_id,
                 1,
                 PatternTechnicalApprovalRequest(
-                    approved_by="technical-reviewer",
                     reason="Reviewed the seam compatibility warning",
                     acknowledged_warning_codes=warning_codes,
                 ),
+                actor_subject="technical-reviewer",
             )
             self.assertEqual(
                 technically_approved.technical_approval_status,
@@ -314,11 +319,11 @@ class PatternWorkflowTests(unittest.TestCase):
                             PatternMeasurementUpdate(
                                 dimension="half_chest",
                                 action="confirm",
-                                entered_by="pattern-maker",
                                 reason="Late edit",
                             )
                         ]
                     ),
+                    actor_subject="pattern-maker",
                 )
             self.assertEqual(error.exception.status_code, 409)
 
@@ -333,13 +338,15 @@ class PatternWorkflowTests(unittest.TestCase):
             prepared = prepare_pattern_draft(
                 repository,
                 _preparation_request(),
+                actor_subject="pattern-maker",
             )
 
             with self.assertRaises(HTTPException) as generation_error:
                 generate_approved_pattern(
                     repository,
                     prepared.pattern_id,
-                    PatternGenerationRequest(generated_by="pattern-maker"),
+                    PatternGenerationRequest(),
+                    actor_subject="pattern-maker",
                 )
             self.assertEqual(generation_error.exception.status_code, 409)
 
@@ -348,9 +355,9 @@ class PatternWorkflowTests(unittest.TestCase):
                     repository,
                     prepared.pattern_id,
                     PatternDraftApprovalRequest(
-                        approved_by="pattern-maker",
                         construction=_request().construction,
                     ),
+                    actor_subject="pattern-maker",
                 )
             self.assertEqual(error.exception.status_code, 409)
             self.assertIn(

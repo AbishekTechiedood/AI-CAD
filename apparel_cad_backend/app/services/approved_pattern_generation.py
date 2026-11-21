@@ -143,6 +143,7 @@ def generate_approved_pattern(
     repository: PatternDraftRepository,
     pattern_id: str,
     request: PatternGenerationRequest,
+    actor_subject: str,
 ) -> GeneratedPatternResponse:
     draft = repository.get(pattern_id)
     if draft is None:
@@ -207,7 +208,7 @@ def generate_approved_pattern(
                 "svg_content": svg_content,
                 "dxf_content": dxf_content,
                 "approved_snapshot": _approved_snapshot(draft),
-                "created_by": request.generated_by,
+                "created_by": actor_subject,
                 "created_at": now,
             },
             validation={
@@ -258,6 +259,7 @@ def approve_generated_pattern(
     pattern_id: str,
     version: int,
     request: PatternTechnicalApprovalRequest,
+    actor_subject: str,
 ) -> GeneratedPatternResponse:
     record = repository.get_generation(pattern_id, version)
     if record is None:
@@ -297,7 +299,7 @@ def approve_generated_pattern(
     try:
         approved = repository.approve_generation(
             record["generated_pattern_id"],
-            request.approved_by,
+            actor_subject,
             datetime.now(timezone.utc),
             request.reason,
             sorted(provided_acknowledgements),

@@ -87,7 +87,6 @@ class PatternDraftPreparationRequest(BaseModel):
     measurement_mapping: PartialPatternMeasurementMapping = Field(
         default_factory=PartialPatternMeasurementMapping,
     )
-    created_by: str = Field(min_length=1, max_length=128)
 
 
 class PatternDraftResponse(BaseModel):
@@ -115,7 +114,6 @@ class PatternMeasurementUpdate(BaseModel):
     action: PatternMeasurementAction
     value: float | None = Field(default=None, gt=0, allow_inf_nan=False)
     unit: MeasurementUnit | None = None
-    entered_by: str = Field(min_length=1, max_length=128)
     reason: str = Field(min_length=1, max_length=512)
     source_note: str | None = Field(default=None, max_length=512)
 
@@ -155,14 +153,11 @@ class PatternMeasurementUpdateRequest(BaseModel):
 class PatternDraftApprovalRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    approved_by: str = Field(min_length=1, max_length=128)
     construction: PatternConstruction
 
 
 class PatternGenerationRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-
-    generated_by: str = Field(min_length=1, max_length=128)
 
 
 class PatternValidationIssue(BaseModel):
@@ -193,7 +188,6 @@ class PatternValidationReport(BaseModel):
 class PatternTechnicalApprovalRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    approved_by: str = Field(min_length=1, max_length=128)
     reason: str = Field(min_length=1, max_length=512)
     acknowledged_warning_codes: list[str] = Field(default_factory=list)
 

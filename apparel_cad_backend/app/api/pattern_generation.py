@@ -1,6 +1,7 @@
 import json
 
 from fastapi import APIRouter, Depends, Query, Response
+from app.security import AuthenticatedIdentity, require_roles
 
 from app.persistence.pattern_drafts import (
     PatternDraftRepository,
@@ -36,8 +37,16 @@ def generate_pattern_version(
     pattern_id: str,
     request: PatternGenerationRequest,
     repository: PatternDraftRepository = Depends(get_pattern_draft_repository),
+    identity: AuthenticatedIdentity = Depends(
+        require_roles("pattern-maker", "admin")
+    ),
 ):
-    return generate_approved_pattern(repository, pattern_id, request)
+    return generate_approved_pattern(
+        repository,
+        pattern_id,
+        request,
+        identity.subject,
+    )
 
 
 @router.get(
@@ -81,12 +90,16 @@ def approve_pattern_generation(
     version: int,
     request: PatternTechnicalApprovalRequest,
     repository: PatternDraftRepository = Depends(get_pattern_draft_repository),
+    identity: AuthenticatedIdentity = Depends(
+        require_roles("technical-reviewer", "admin")
+    ),
 ):
     return approve_generated_pattern(
         repository,
         pattern_id,
         version,
         request,
+        identity.subject,
     )
 
 

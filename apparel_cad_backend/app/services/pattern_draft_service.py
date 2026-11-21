@@ -242,6 +242,7 @@ def _as_response(draft: dict[str, Any]) -> PatternDraftResponse:
 def prepare_pattern_draft(
     repository: PatternDraftRepository,
     request: PatternDraftPreparationRequest,
+    actor_subject: str,
 ) -> PatternDraftResponse:
     pattern_id = f"PT-{uuid4().hex[:12].upper()}"
     source_extraction_id = f"EX-{uuid4().hex[:12].upper()}"
@@ -267,7 +268,7 @@ def prepare_pattern_draft(
         "measurement_unit_override": request.measurement_unit_override,
         "extraction_snapshot": snapshot,
         "construction": None,
-        "created_by": request.created_by,
+        "created_by": actor_subject,
         "created_at": now,
         "updated_at": now,
         "approved_by": None,
@@ -291,6 +292,7 @@ def update_pattern_measurements(
     repository: PatternDraftRepository,
     pattern_id: str,
     request: PatternMeasurementUpdateRequest,
+    actor_subject: str,
 ) -> PatternDraftResponse:
     draft = repository.get(pattern_id)
     if draft is None:
@@ -316,7 +318,7 @@ def update_pattern_measurements(
                     ),
                 )
             measurement["status"] = "verified"
-            measurement["reviewed_by"] = update.entered_by
+            measurement["reviewed_by"] = actor_subject
             measurement["reviewed_at"] = now
             measurement["review_reason"] = update.reason
         else:
@@ -339,7 +341,7 @@ def update_pattern_measurements(
             measurement["unit_source"] = "manual_entry"
             measurement["origin"] = "manual"
             measurement["status"] = "review_required"
-            measurement["entered_by"] = update.entered_by
+            measurement["entered_by"] = actor_subject
             measurement["entered_at"] = now
             measurement["source_note"] = update.source_note
             measurement["reviewed_by"] = None
@@ -349,7 +351,7 @@ def update_pattern_measurements(
         history = measurement["history"]
         history.append({
             "action": update.action,
-            "actor": update.entered_by,
+            "actor": actor_subject,
             "reason": update.reason,
             "value": measurement["value"],
             "unit": measurement["unit"],
@@ -384,6 +386,7 @@ def approve_pattern_draft(
     repository: PatternDraftRepository,
     pattern_id: str,
     request: PatternDraftApprovalRequest,
+    actor_subject: str,
 ) -> PatternDraftResponse:
     draft = repository.get(pattern_id)
     if draft is None:
@@ -399,7 +402,7 @@ def approve_pattern_draft(
         updated = repository.approve(
             pattern_id,
             request.construction.model_dump(mode="json"),
-            request.approved_by,
+            actor_subject,
             now,
             expected_updated_at=draft["updated_at"],
         )
